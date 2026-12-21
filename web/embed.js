@@ -497,6 +497,15 @@
         if (p.parentNode) p.parentNode.removeChild(p);
       }
     });
+    // 去掉首页「重要提示」模块，以及底部版权行的背景栏
+    document.querySelectorAll('#home .home_notice_wrap').forEach(function (el) {
+      if (el.parentNode) el.parentNode.removeChild(el);
+    });
+    document.querySelectorAll('#home .info-panel').forEach(function (panel) {
+      if ((panel.textContent || '').indexOf('开源可自由使用') >= 0) {
+        panel.classList.add('fk-copyright-panel');
+      }
+    });
 
     // 子栏目切换也记一级（等原点击处理把 DOM 切完再记）
     document.addEventListener('click', function (ev) {
@@ -575,13 +584,19 @@
   /* ---------- 3. FieldKit：返回手册 + hash 路由 ---------- */
   if (document.getElementById('tabbar') && document.querySelector('.topbar')) {
     var top = document.querySelector('.topbar');
+    var brandB = top.querySelector('.brand b');
+    if (brandB) brandB.textContent = '户外导航';
+    if (document.title.indexOf('荒野手册') >= 0) {
+      document.title = document.title.replace('荒野手册', '户外导航');
+    }
     if (!document.getElementById('fkBackGuide')) {
       var back = document.createElement('a');
       back.id = 'fkBackGuide';
       back.href = 'survival-guide.html';
       back.className = 'fk-back-guide';
-      back.innerHTML = '<span>←</span><span class="fk-back-text">手册</span>';
-      back.title = '返回生存手册';
+      back.innerHTML = '<span class="fk-back-icon">⌂</span><span class="fk-back-text">返回首页</span>';
+      back.title = '返回首页';
+      back.setAttribute('aria-label', '返回首页');
       var themeBtn = document.getElementById('btnTheme');
       if (themeBtn && themeBtn.parentNode === top) top.insertBefore(back, themeBtn);
       else top.appendChild(back);

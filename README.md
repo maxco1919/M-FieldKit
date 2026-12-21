@@ -13,7 +13,7 @@
 **安装包**：[`dist/荒野生存手册.apk`](dist/荒野生存手册.apk)（约 19.05 MiB，含植物离线识物与用途参考，debug 签名，仅供自己安装测试）
 
 - 包名 `com.survival.fieldkit`，应用名「荒野生存手册」
-- 版本 `1.4`（versionCode 5），最低 Android 7.0（API 24），targetSdk 34
+- 版本 `1.5`（versionCode 6），最低 Android 7.0（API 24），targetSdk 34
 - 含 ONNX Runtime 原生库，ABI：`arm64-v8a`、`armeabi-v7a`
 - 需要较新的 Android System WebView（新代码用了可选链等语法，老系统请先在应用商店更新 WebView）
 - 首次打开请授予定位、通知权限；国产 ROM 建议把位置权限设为「始终允许」并关闭电池优化
@@ -58,6 +58,8 @@ FieldKit 的 44 条断言在合体后的页面里仍然 **44/44 通过**（见�
   - 顶部 6 个栏目 → 对应主板块：物资管理→物资储备、基础百科→基础百科、医疗常识→医疗常识、野外生存→野外生存、武器大全→武器大全、末日预演→末日预演
   - 下方 6 张知识卡片 → 对应板块的具体子栏目：水的获取→野外生存/取水净水、生火技术→野外生存/生火技术、庇护所搭建→野外生存/庇护所、食物获取→野外生存/觅食与陷阱、急救技能→医疗常识/急救技能、导航定向→野外生存/导航定向
   - 4 张统计卡（物资总类 / 物资即将过期 / 知识条目 / 医疗记录）→ 对应主板块；全部支持鼠标点击与键盘 Enter / 空格
+- **首页布局精简（v1.5）**：去掉首页「重要提示」模块；「水的获取 / 生火技术 / 庇护所搭建 / 食物获取 / 急救技能 / 导航定向」卡片压缩为紧凑两行，图标和标题同一行、说明两行截断；底部「开源可自由使用，禁止商用…」去掉背景栏，只保留一行小字
+- **户外导航页文案（v1.5）**：FieldKit 页顶栏品牌「荒野手册」改为「户外导航」，页面标题同步修改；返回按钮由「← 手册」改为「⌂ 返回首页」，320–390px 宽度下仍完整显示且不溢出
 - **手机端版面优化（320–768px）**：
   - 物资储备、农事饲养的数据表格自动切换为手机卡片列表，带字段标签和并排的编辑/删除按钮（原 JS 重绘后自动补回）
   - 医疗/百科/摩斯等宽表格自动加「⇆ 左右滑动查看完整表格」提示，表头和首列在横滑时保持吸附
@@ -143,7 +145,7 @@ fieldkit-handbook/
 │  └─ test/TrackPolicyTest.java 24 项单测
 └─ tests/
    ├─ fieldkit-web-test.mjs     原 FieldKit 44 项 CDP 测试（仅改路径）
-   ├─ merge-web-test.mjs        合体层 31 项 CDP 测试
+   ├─ merge-web-test.mjs        合体层 35 项 CDP 测试
    ├─ mobile-layout-test.mjs    手机布局专项 15 项测试（390×844）
    ├─ mobile-layout-audit.mjs   21 个板块/全部子栏目布局巡检（可用 MOBILE_W 指定宽度）
    ├─ back-navigation-test.mjs  系统返回键逐级返回 29 项测试
@@ -191,10 +193,10 @@ python -m http.server 8321 --bind 127.0.0.1 --directory web
 大小       19,979,110 字节（约 19.05 MiB）
 包名       com.survival.fieldkit
 应用名     荒野生存手册
-版本       1.4（versionCode 5）
+版本       1.5（versionCode 6）
 minSdk     24（Android 7.0）
 targetSdk  34
-SHA-256    0de7ba8c65921012db65455483a6aa335fed92aa7f348e047006ebff21e876b0
+SHA-256    16eab95d3dfe76f7509eacca01a8cf7a6771848772dfe7f445e70bbf2d4fc7a4
 native      arm64-v8a, armeabi-v7a（ORT 1.18.0）
 签名证书   CN=FieldKit, OU=Personal, O=FieldKit, L=Beijing, C=CN
 证书 SHA-256  29104f3d4c89c7894aa0dbb4859873e1f0c73c2faba1bbe0946e9f4765a84589
@@ -210,7 +212,7 @@ native      arm64-v8a, armeabi-v7a（ORT 1.18.0）
 |---|---|
 | `TrackPolicyTest`（纯 JDK，24 项） | **24 / 24 通过** |
 | FieldKit 原版网页端到端测试（CDP + 无头 Edge，44 项） | **44 / 44 通过** |
-| 合体层网页端到端测试（CDP + 无头 Edge，31 项） | **31 / 31 通过** |
+| 合体层网页端到端测试（CDP + 无头 Edge，35 项） | **35 / 35 通过** |
 | 手机布局专项测试（390×844，15 项） | **15 / 15 通过** |
 | 手机布局巡检（390 / 360 / 320 宽，21 个板块 + 全部子栏目） | 整页零横向溢出；控制台零错误 |
 | 返回键逐级返回专项测试（29 项） | **29 / 29 通过** |

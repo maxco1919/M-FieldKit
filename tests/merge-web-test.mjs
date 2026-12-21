@@ -139,6 +139,30 @@ try {
   check('顶栏「户外」入口已注入', await evaluate('!!document.getElementById("fkTopLink") && document.getElementById("fkTopLink").getAttribute("href") === "index.html#now"'));
   check('总览页入口卡片已注入', await evaluate('!!document.getElementById("fkHomeCard")'));
   check('页面标题仍是末日生存手册', await evaluate('document.title.indexOf("末日生存手册") >= 0'), await evaluate('document.title'));
+  check('首页「重要提示」模块已移除',
+    await evaluate('!document.querySelector("#home .home_notice_wrap") && document.getElementById("home").innerText.indexOf("重要提示") < 0'));
+  const copyrightInfo = await evaluate(`(() => {
+    const panel = document.querySelector('#home .info-panel.fk-copyright-panel');
+    if (!panel) return null;
+    const cs = getComputedStyle(panel);
+    return { bg: cs.backgroundColor, border: cs.borderTopWidth, padding: cs.paddingTop, text: panel.innerText.trim() };
+  })()`);
+  check('首页底部版权行去掉背景栏，只保留一行小字',
+    !!copyrightInfo && (copyrightInfo.bg === 'rgba(0, 0, 0, 0)' || copyrightInfo.bg === 'transparent') &&
+    copyrightInfo.border === '0px' && copyrightInfo.text.indexOf('开源可自由使用') >= 0 &&
+    copyrightInfo.text.indexOf('Designed By') < 0 && copyrightInfo.text.indexOf('微信') < 0,
+    JSON.stringify(copyrightInfo));
+  const compactCards = await evaluate(`(() => {
+    const cards = Array.from(document.querySelectorAll('#home .card-grid .card'));
+    if (!cards.length) return null;
+    const c = cards[0];
+    const icon = c.querySelector('.card-icon').getBoundingClientRect();
+    const title = c.querySelector('.card-title').getBoundingClientRect();
+    return { display: getComputedStyle(c).display, iconTop: Math.round(icon.top), titleTop: Math.round(title.top), height: Math.round(c.getBoundingClientRect().height) };
+  })()`);
+  check('水的获取/生火技术等卡片压缩为紧凑行，图标和标题同一行',
+    !!compactCards && compactCards.display === 'grid' && Math.abs(compactCards.iconTop - compactCards.titleTop) <= 6 &&
+    compactCards.height < 110, JSON.stringify(compactCards));
 
   // 原有导航仍可用
   await evaluate('document.querySelector(\'.nav-item[data-section="calculator"]\').click()');
@@ -279,7 +303,8 @@ try {
   await waitFor(async () => await evaluate('document.querySelectorAll(".page").length === 5'), 30000, 200);
   await sleep(700);
   check('FieldKit 五个页面都在', await evaluate('document.querySelectorAll(".page").length') === 5);
-  check('FieldKit 页面「返回手册」按钮已注入', await evaluate('!!document.getElementById("fkBackGuide") && document.getElementById("fkBackGuide").getAttribute("href") === "survival-guide.html"'));
+  check('FieldKit 页面「返回首页」按钮已注入', await evaluate('!!document.getElementById("fkBackGuide") && document.getElementById("fkBackGuide").getAttribute("href") === "survival-guide.html" && document.getElementById("fkBackGuide").textContent.indexOf("返回首页") >= 0'));
+  check('FieldKit 顶栏品牌改为户外导航', await evaluate('document.querySelector(".topbar .brand b").textContent === "户外导航" && document.title.indexOf("户外导航") >= 0'), await evaluate('document.querySelector(".topbar .brand b").textContent + " | " + document.title'));
   check('hash #tools 路由生效', await evaluate('document.getElementById("page-tools").classList.contains("active")'), await evaluate('(document.querySelector(".page.active")||{}).id'));
   await shot('02-fieldkit-tools');
 
@@ -287,14 +312,14 @@ try {
   await waitFor(async () => await evaluate('document.getElementById("page-compass").classList.contains("active")'), 10000, 250);
   check('hash #compass 路由生效', await evaluate('document.getElementById("page-compass").classList.contains("active")'));
 
-  // 按真实路径验证「返回手册」：手册 → 点顶部入口 → FieldKit → 点返回手册（history.back）
+  // 按真实路径验证「返回首页」：手册 → 点顶部入口 → FieldKit → 点返回首页（history.back）
   await navigate(BASE + '/survival-guide.html');
   await waitFor(async () => await evaluate('document.querySelectorAll(".nav-item[data-section]").length === 21 && !!document.getElementById("fkTopLink") && !!window.__fkBack'), 30000, 250);
   await evaluate('document.getElementById("fkTopLink").click()');
   await waitFor(async () => await evaluate('location.pathname.endsWith("/index.html") && document.readyState === "complete" && document.querySelectorAll(".page").length === 5 && !!document.getElementById("fkBackGuide") && !!window.__fkBack'), 30000, 250);
   await evaluate('document.getElementById("fkBackGuide").click()');
   await waitFor(async () => await evaluate('location.pathname.endsWith("/survival-guide.html") && document.readyState === "complete"'), 30000, 250);
-  check('通过入口进 FieldKit 再点「返回手册」能回到手册', await evaluate('location.pathname.endsWith("/survival-guide.html") && document.querySelectorAll(".nav-item[data-section]").length === 21'));
+  check('通过入口进 FieldKit 再点「返回首页」能回到手册首页', await evaluate('location.pathname.endsWith("/survival-guide.html") && document.querySelectorAll(".nav-item[data-section]").length === 21'));
 
   check('全程无 JS 异常', errors.length === 0, errors.slice(0, 3).join(' | '));
   const failed = results.filter(r => !r.ok);

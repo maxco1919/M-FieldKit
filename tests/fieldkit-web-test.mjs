@@ -76,7 +76,7 @@ async function waitFor(fn, timeout = 15000, gap = 150) {
 }
 
 const proc = spawn(EDGE, [
-  '--headless=new', '--disable-gpu', '--hide-scrollbars',
+  '--headless=new', '--disable-gpu', '--hide-scrollbars', '--disable-extensions',
   '--remote-debugging-port=' + PORT,
   '--user-data-dir=' + OUT + '/.prof',
   '--no-first-run', '--no-default-browser-check',

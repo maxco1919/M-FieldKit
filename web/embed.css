@@ -79,6 +79,62 @@
 #coffeeBtn, #coffeeModal { display: none !important; }
 #home .info-panel > p[style*="font-size:13px"] { display: none !important; }
 
+/* 首页：去掉「重要提示」模块 */
+#home .home_notice_wrap { display: none !important; }
+
+/* 首页：水的获取 / 生火技术等知识卡片压缩成两行（图标+标题一行，说明一行/两行） */
+#home .card-grid { gap: 10px; margin-bottom: 16px; }
+#home .card-grid .card {
+  display: grid;
+  grid-template-columns: 30px minmax(0, 1fr);
+  column-gap: 8px;
+  align-items: center;
+  padding: 10px 12px;
+}
+#home .card-grid .card .card-icon {
+  width: 30px;
+  height: 30px;
+  margin: 0;
+  border-radius: 8px;
+  font-size: 16px;
+  grid-column: 1;
+  grid-row: 1;
+}
+#home .card-grid .card .card-title {
+  grid-column: 2;
+  grid-row: 1;
+  margin: 0;
+  font-size: 14px;
+  line-height: 1.3;
+}
+#home .card-grid .card .card-text {
+  grid-column: 1 / -1;
+  margin-top: 4px;
+  font-size: 12px;
+  line-height: 1.45;
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+}
+
+/* 首页底部：版权行去掉背景栏，只留一行小字 */
+#home .info-panel.fk-copyright-panel {
+  background: transparent !important;
+  border: 0 !important;
+  padding: 0 !important;
+  margin-top: 18px !important;
+  box-shadow: none !important;
+}
+#home .info-panel.fk-copyright-panel > p {
+  margin: 0 !important;
+  padding: 0 !important;
+  border: 0 !important;
+  font-size: 11px !important;
+  line-height: 1.6 !important;
+  color: var(--text-muted, #64748b) !important;
+}
+
 /* FieldKit 顶栏的「返回手册」 */
 .fk-back-guide {
   display: inline-flex;
@@ -101,8 +157,17 @@
 @media (max-width: 520px) {
   .topbar .brand b { white-space: nowrap; }
   .topbar .brand span { display: none; }
-  .fk-back-guide { width: 36px; padding: 0; justify-content: center; }
-  .fk-back-text { display: none; }
+  .fk-back-guide { padding: 0 8px; font-size: 11px; }
+  .fk-back-icon { display: inline-block; }
+}
+
+@media (max-width: 340px) {
+  .topbar { padding-left: 10px; padding-right: 10px; gap: 6px; }
+  .topbar .brand b { font-size: 14px; letter-spacing: .02em; }
+  .topbar .stats { gap: 3px; }
+  .topbar .dot { padding: 3px 5px; font-size: 10px; }
+  .fk-back-guide { height: 32px; padding: 0 6px; font-size: 10px; }
+  .iconbtn { width: 32px; height: 32px; }
 }
 
 @media (max-width: 720px) {
