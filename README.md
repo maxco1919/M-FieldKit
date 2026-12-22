@@ -3,7 +3,7 @@
 一个**完全离线**的安卓 App：把 [survival-guide](https://github.com/hehuaqitom/survival-guide) 的 21 个生存手册板块，与 [FieldKit](https://github.com/maxco1919/M-FieldKit) 的定位、罗盘、返程导航、离线轨迹、SOS/照明、后台记录，以及离线植物识别和一组户外工具，合在同一个 WebView 里。
 
 - 仓库：[maxco1919/M-FieldKit](https://github.com/maxco1919/M-FieldKit)
-- 安装包：[Releases](https://github.com/maxco1919/M-FieldKit/releases)
+- 安装包：[Releases](https://github.com/maxco1919/M-FieldKit/releases)（GitHub 资产名 `FieldKit-v1.9.apk`；本地文件名为 `荒野生存手册.apk`）
 - 当前版本：**1.9**（versionCode 10）
 - 包名：`com.survival.fieldkit`
 - 最低系统：Android 7.0（API 24），targetSdk 34
@@ -90,7 +90,7 @@ SHA-256    6bf7fe95a612b4a6df5d7661ffd0c09e54cf7bad23cab5cc3bf450462e3c9f86
 
 ## 三、安装与使用
 
-1. 从 [Releases](https://github.com/maxco1919/M-FieldKit/releases) 下载 `荒野生存手册.apk`
+1. 从 [Releases](https://github.com/maxco1919/M-FieldKit/releases) 下载 `FieldKit-v1.9.apk`（即荒野生存手册 v1.9）
 2. 允许安装未知来源应用，安装后首次打开授予定位、通知权限
 3. 国产 ROM 建议把位置权限设为「始终允许」，并关闭本应用的电池优化
 4. 需要较新的 Android System WebView（新代码使用可选链等语法，老系统请先更新 WebView）
