@@ -137,12 +137,9 @@ def sync_assets():
     www = ANDROID / "assets" / "www"
     if www.exists():
         shutil.rmtree(www)
-    www.mkdir(parents=True)
-    files = sorted(WEB.iterdir())
-    for f in files:
-        if f.is_file():
-            shutil.copy2(f, www / f.name)
-    log(f"== 同步网页资源：{len([f for f in files if f.is_file()])} 个文件 -> android/assets/www")
+    shutil.copytree(WEB, www)
+    files = [p for p in WEB.rglob("*") if p.is_file()]
+    log(f"== 同步网页资源：{len(files)} 个文件 -> android/assets/www")
     models_dst = ANDROID / "assets" / "models"
     if models_dst.exists():
         shutil.rmtree(models_dst)

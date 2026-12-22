@@ -4,7 +4,9 @@
  *   1. survival-guide 的导出按钮走 <a download> + blob/data URL，在 WebView 里会静默失败，
  *      这里统一转交给原生 AndroidBridge.saveFile() 写入系统「下载」目录。
  *   2. 在 survival-guide 左侧导航和总览页加入 FieldKit 户外导航入口。
- *   3. 在 FieldKit 页面加入「返回手册」按钮，并支持 #now/#compass/#back/#guide/#tools 路由。
+ *   3. 在 FieldKit 页面加入「返回首页」按钮，并支持 #now/#compass/#back/#guide/#tools 路由。
+ *   4. 把航点、笔记、月相、测量、太阳能、金属探测、传感器自检、二维码等工具
+ *      直接注入 FieldKit 的「工具」页，不再单独成页或单独占一个侧边栏入口。
  *
  * 浏览器里直接打开时没有 AndroidBridge，脚本安全跳过原生部分。
  */
@@ -249,7 +251,7 @@
       home.insertBefore(card, home.firstChild);
     }
 
-    // 「总览」导航项后面的离线识物图标入口
+    // 「总览」导航项后面的植物识别图标入口
     var homeNav = document.querySelector('.nav-item[data-section="home"]');
     if (homeNav && !document.getElementById('fkAiNav')) {
       var aiNav = document.createElement('button');
@@ -258,12 +260,12 @@
       aiNav.className = 'nav-item fk-ai-nav';
       aiNav.title = '拍照识别植物（离线试用）';
       aiNav.innerHTML = '<span class="nav-icon"><img src="ai-icon.svg" alt=""></span>' +
-        '<span>离线识物</span><span class="fk-ai-new">NEW</span>';
+        '<span>植物识别</span><span class="fk-ai-new">NEW</span>';
       homeNav.insertAdjacentElement('afterend', aiNav);
       aiNav.addEventListener('click', function () { location.href = 'ai.html'; });
     }
 
-    // 总览页统计卡后面的离线识物大图标入口
+    // 总览页统计卡后面的植物识别大图标入口
     if (home && !document.getElementById('fkHomeAiTile')) {
       var statsGrid = home.querySelector('.stats-grid');
       if (statsGrid) {
@@ -272,7 +274,7 @@
         aiTile.href = 'ai.html';
         aiTile.className = 'fk-home-ai-tile';
         aiTile.innerHTML = '<img src="ai-icon.svg" alt="" class="fk-ai-tile-icon">' +
-          '<span class="fk-ai-tile-text"><strong>离线识物（试用）</strong>' +
+          '<span class="fk-ai-tile-text"><strong>植物识别（试用）</strong>' +
           '<small>拍花识植物 · 本机 4066 类模型 · 图片不上传</small></span>' +
           '<span class="fk-ai-tile-arrow">→</span>';
         statsGrid.insertAdjacentElement('afterend', aiTile);
@@ -581,6 +583,154 @@
     };
   }
 
+  var FK_EXTRAS_HTML = `
+  <div class="statusline" id="globalStatus">正在检查定位与传感器…</div>
+
+  <section class="card fk-extra" id="waypoints">
+    <div class="card-head"><span>收藏点 / 航点</span><span class="chip" id="wpCount">0 个</span></div>
+    <p class="hint">水源、营地、避难所、停车点都可以记。点「设为目标」后，这里会显示当前距离和方位。</p>
+    <div class="row2">
+      <input id="wpName" type="text" placeholder="名称，例如：山泉 / 营地" maxlength="30">
+      <input id="wpNote" type="text" placeholder="备注（可选）" maxlength="80">
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnAddWp" type="button">用当前位置添加</button>
+      <button class="btn" id="btnMarkSignal" type="button">标记最后信号点</button>
+    </div>
+    <div class="target" id="targetInfo" hidden></div>
+    <div id="wpList" class="list"></div>
+  </section>
+
+  <section class="card fk-extra" id="packing">
+    <div class="card-head"><span>打包清单</span><span class="chip" id="packTotal">0 kg</span></div>
+    <div class="row2">
+      <select id="packSelect"></select>
+      <button class="btn ghost" id="btnNewPack" type="button">新建清单</button>
+    </div>
+    <div class="row2" id="packNewRow" hidden>
+      <input id="packNewName" type="text" placeholder="新清单名称，例如：冬季露营" maxlength="30">
+      <button class="btn primary" id="btnCreatePack" type="button">创建</button>
+    </div>
+    <div id="packItems" class="list"></div>
+    <div class="row2">
+      <input id="packItemName" type="text" placeholder="物品名称" maxlength="30">
+      <input id="packItemWeight" type="number" inputmode="decimal" min="0" step="0.01" placeholder="重量 kg">
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnAddPackItem" type="button">添加物品</button>
+      <button class="btn ghost" id="btnDeletePack" type="button">删除当前清单</button>
+    </div>
+  </section>
+
+  <section class="card fk-extra" id="moon">
+    <div class="card-head"><span>月相与月出月落</span><span class="chip" id="moonDate">—</span></div>
+    <div class="moon-box">
+      <div class="moon-icon" id="moonIcon">🌙</div>
+      <div><b id="moonPhase">—</b><div class="sub" id="moonIllum">—</div></div>
+    </div>
+    <div class="grid2">
+      <div><small>月出（近似）</small><b id="moonRise">—</b></div>
+      <div><small>月落（近似）</small><b id="moonSet">—</b></div>
+    </div>
+    <p class="hint">月出月落为本地近似计算，精度有限；实际时间会受地形和大气影响。</p>
+  </section>
+
+  <section class="card fk-extra" id="measure">
+    <div class="card-head"><span>水平仪 / 坡度 / 测高</span><span class="chip" id="orientChip">等待传感器</span></div>
+    <div class="level"><div class="bubble" id="bubble"></div></div>
+    <div class="grid2">
+      <div><small>前后倾角</small><b id="tiltBeta">—</b></div>
+      <div><small>左右倾角</small><b id="tiltGamma">—</b></div>
+    </div>
+    <div class="btnrow">
+      <button class="btn" id="btnEnableOrientation" type="button">启用方向传感器</button>
+      <button class="btn ghost" id="btnUseAngle" type="button">用当前倾角</button>
+    </div>
+    <hr>
+    <div class="sub">测高（距离 + 仰角）</div>
+    <div class="grid3">
+      <label>水平距离 m<input id="heightDist" type="number" inputmode="decimal" value="10"></label>
+      <label>仰角 °<input id="heightAngle" type="number" inputmode="decimal" value="20"></label>
+      <label>眼高 m<input id="heightEye" type="number" inputmode="decimal" value="1.6"></label>
+    </div>
+    <div class="out" id="heightOut">高度：—</div>
+    <p class="hint">手机平放时水平仪归零；测坡或测树高时把手机侧边贴近视线方向。</p>
+  </section>
+
+  <section class="card fk-extra" id="solar">
+    <div class="card-head"><span>太阳能板对齐</span><span class="chip" id="solarChip">—</span></div>
+    <div class="grid2">
+      <div><small>太阳方位</small><b id="sunAz">—</b></div>
+      <div><small>太阳高度</small><b id="sunAlt">—</b></div>
+    </div>
+    <div class="out" id="solarDiff">—</div>
+    <div class="btnrow">
+      <button class="btn" id="btnSolarRefresh" type="button">刷新太阳位置</button>
+      <button class="btn ghost" id="btnSolarEnable" type="button">启用方向传感器</button>
+    </div>
+    <p class="hint">把手机顶部朝向太阳方向，让太阳能板法线对准太阳；早晚太阳高度低时发电量会明显下降。</p>
+  </section>
+
+  <section class="card fk-extra" id="metal">
+    <div class="card-head"><span>金属探测</span><span class="chip" id="metalChip">等待磁力计</span></div>
+    <div class="out" id="metalValue">—</div>
+    <div class="bar"><i id="metalBar"></i></div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnMetalCal" type="button">校准基线</button>
+      <button class="btn ghost" id="btnMetalReset" type="button">清除基线</button>
+    </div>
+    <p class="hint">靠近铁磁物体时磁场强度会变化；只能作为粗略提示，不能替代专业金属探测器，也不要依赖它排查危险物。</p>
+  </section>
+
+  <section class="card fk-extra" id="boil">
+    <div class="card-head"><span>沸水计时与闪电距离</span><span class="chip">离线</span></div>
+    <div class="sub">沸水计时（按海拔估算沸点）</div>
+    <div class="row2">
+      <label>海拔 m<input id="boilAlt" type="number" inputmode="decimal" placeholder="海拔 m"></label>
+      <div class="out" id="boilOut">沸点：100.0°C</div>
+    </div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnBoilStart" type="button">开始沸水计时</button>
+      <span class="out" id="boilTimer">—</span>
+    </div>
+    <hr>
+    <div class="sub">闪电距离</div>
+    <div class="btnrow">
+      <button class="btn primary" id="btnLightning" type="button">看到闪电</button>
+      <span class="out" id="lightningOut">—</span>
+    </div>
+    <p class="hint">看到闪电时点一次，听到雷声时再点一次；距离 ≈ 秒数 × 343 m/s。</p>
+  </section>
+
+  <section class="card fk-extra" id="notes">
+    <div class="card-head"><span>离线笔记</span><span class="chip" id="noteCount">0 条</span></div>
+    <textarea id="noteText" rows="3" placeholder="记下路线、水源、天气或任何想记住的事…"></textarea>
+    <div class="btnrow">
+      <button class="btn primary" id="btnAddNote" type="button">添加笔记（带坐标）</button>
+      <button class="btn" id="btnExportNotes" type="button">导出 JSON</button>
+    </div>
+    <div id="noteList" class="list"></div>
+  </section>
+
+  <section class="card fk-extra" id="qr">
+    <div class="card-head"><span>二维码分享</span><span class="chip">离线</span></div>
+    <textarea id="qrText" rows="3" placeholder="输入要分享的坐标、航点或笔记…"></textarea>
+    <div class="btnrow">
+      <button class="btn primary" id="btnQrMake" type="button">生成二维码</button>
+      <button class="btn" id="btnQrFill" type="button">填入当前位置</button>
+    </div>
+    <div class="qr-box" id="qrBox"><span id="qrHint">还没有二维码</span></div>
+    <div class="btnrow">
+      <button class="btn" id="btnQrSave" type="button" disabled>保存二维码图片</button>
+      <label class="btn ghost filebtn">扫描二维码图片<input id="qrFile" type="file" accept="image/*"></label>
+    </div>
+    <div class="out" id="qrResult">—</div>
+    <p class="hint">扫码只读取你选择的本地图片，不会联网。二维码内容也可能包含敏感位置信息，分享前请确认。</p>
+  </section>
+
+  <p class="disclaimer">以上工具的定位、传感器、月相、太阳位置和金属探测结果均为离线估算，仅供户外参考，不能替代专业导航、气象、天文或探测设备。</p>
+`;
+
   /* ---------- 3. FieldKit：返回手册 + hash 路由 ---------- */
   if (document.getElementById('tabbar') && document.querySelector('.topbar')) {
     var top = document.querySelector('.topbar');
@@ -594,7 +744,7 @@
       back.id = 'fkBackGuide';
       back.href = 'survival-guide.html';
       back.className = 'fk-back-guide';
-      back.innerHTML = '<span class="fk-back-icon">⌂</span><span class="fk-back-text">返回首页</span>';
+      back.innerHTML = '<span class="fk-back-text">返回首页</span>';
       back.title = '返回首页';
       back.setAttribute('aria-label', '返回首页');
       var themeBtn = document.getElementById('btnTheme');
@@ -610,18 +760,88 @@
       });
     }
 
-    // 工具页顶部的「离线识物」入口
+    // 工具页顶部的「植物识别」入口
     var toolsPage = document.getElementById('page-tools');
     if (toolsPage && !document.getElementById('fkAiEntry')) {
       var aiCard = document.createElement('div');
       aiCard.id = 'fkAiEntry';
       aiCard.className = 'card';
       aiCard.innerHTML =
-        '<div class="card-head fk-ai-card-head"><img src="ai-icon.svg" alt="" class="fk-ai-icon"><span>离线识物（试用）</span><span class="chip">植物 4066 类</span></div>' +
+        '<div class="card-head fk-ai-card-head"><img src="ai-icon.svg" alt="" class="fk-ai-icon"><span>植物识别（试用）</span><span class="chip">植物 4066 类</span></div>' +
         '<p class="hint">拍照或从相册选图，在本机用 ONNX 模型识别植物；模型和图片都不出手机。</p>' +
-        '<a class="btn" href="ai.html" style="margin-top:12px;display:flex;text-decoration:none">打开离线识物</a>';
+        '<a class="btn" href="ai.html" style="margin-top:12px;display:flex;text-decoration:none">打开植物识别</a>';
       toolsPage.insertBefore(aiCard, toolsPage.firstChild);
     }
+
+    // 工具箱直接注入 FieldKit 工具页，不再单独成页
+    (function () {
+      if (document.getElementById('fkExtras')) return;
+      var tools = document.getElementById('page-tools');
+      if (!tools) return;
+      var host = document.createElement('div');
+      host.id = 'fkExtras';
+      host.className = 'fk-extras fk-extra';
+      host.innerHTML = FK_EXTRAS_HTML;
+      var anchor = document.getElementById('bgChip');
+      anchor = anchor && anchor.closest ? anchor.closest('.card') : null;
+      if (anchor && anchor.parentNode === tools) tools.insertBefore(host, anchor.nextSibling);
+      else tools.appendChild(host);
+
+      // 按功能归位：航点进返程导航，月相进日照下方，打包清单进出发前清单前面，
+      // 求生计算器放到摩斯电码前面，笔记放在二维码分享前面。
+      var backPage = document.getElementById('page-back');
+      var backCard = document.getElementById('backChip');
+      backCard = backCard && backCard.closest ? backCard.closest('.card') : null;
+      var waypoints = host.querySelector('#waypoints');
+      if (backPage && backCard && waypoints) backPage.insertBefore(waypoints, backCard.nextSibling);
+
+      var nowPage = document.getElementById('page-now');
+      var sunCard = document.getElementById('sunChip');
+      sunCard = sunCard && sunCard.closest ? sunCard.closest('.card') : null;
+      var moon = host.querySelector('#moon');
+      if (nowPage && sunCard && moon) nowPage.insertBefore(moon, sunCard.nextSibling);
+
+      var checklistCard = document.getElementById('checkCount');
+      checklistCard = checklistCard && checklistCard.closest ? checklistCard.closest('.card') : null;
+      var packing = host.querySelector('#packing');
+      if (checklistCard && packing) tools.insertBefore(packing, checklistCard);
+
+      var calcCard = document.getElementById('inWeight');
+      calcCard = calcCard && calcCard.closest ? calcCard.closest('.card') : null;
+      var morseCard = document.getElementById('morseHint');
+      morseCard = morseCard && morseCard.closest ? morseCard.closest('.card') : null;
+      if (calcCard && morseCard) tools.insertBefore(calcCard, morseCard);
+
+      var notes = host.querySelector('#notes');
+      var qr = host.querySelector('#qr');
+      if (notes && qr) host.insertBefore(notes, qr);
+
+      if (!document.getElementById('fkExtrasCss')) {
+        var css = document.createElement('link');
+        css.id = 'fkExtrasCss';
+        css.rel = 'stylesheet';
+        css.href = 'extras.css';
+        document.head.appendChild(css);
+      }
+      if (!window.__fkExtras && !document.getElementById('fkExtrasJs')) {
+        var qr = document.createElement('script');
+        qr.id = 'fkExtrasLibQr';
+        qr.src = 'lib/qrcode.min.js';
+        qr.onload = function () {
+          var scan = document.createElement('script');
+          scan.id = 'fkExtrasLibScan';
+          scan.src = 'lib/jsQR.min.js';
+          scan.onload = function () {
+            var app = document.createElement('script');
+            app.id = 'fkExtrasJs';
+            app.src = 'extras.js';
+            document.body.appendChild(app);
+          };
+          document.body.appendChild(scan);
+        };
+        document.body.appendChild(qr);
+      }
+    })();
 
     var fkTabStack = [];
     var currentFkTab = '';

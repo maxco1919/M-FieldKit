@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover,maximum-scale=1,user-scalable=no">
 <meta name="theme-color" content="#0f1115">
-<title>离线识物 · FieldKit</title>
+<title>植物识别 · FieldKit</title>
 <style>
   :root {
     --bg: #0f1115; --card: #161b1a; --card2: #1b2320; --line: #26322d;
@@ -86,13 +86,24 @@
   .lookalikes.hidden { display: none; }
   .lookalikes-title { font-size: 13px; font-weight: 800; color: #ffd7d7; margin-bottom: 6px; }
   .lookalikes ul { margin: 0; padding-left: 18px; color: #ffd7d7; font-size: 12.5px; line-height: 1.7; }
+  .finds-head { display: flex; align-items: center; gap: 8px; margin-bottom: 8px; }
+  .finds-title { font-size: 15px; font-weight: 800; }
+  .finds-head .chip { margin-left: auto; }
+  .find-item { border: 1px solid var(--line); border-radius: 10px; padding: 9px 10px; background: var(--card2); margin-top: 8px; }
+  .find-item .name { display: flex; align-items: baseline; gap: 8px; font-size: 14px; font-weight: 700; }
+  .find-item .name .score { margin-left: auto; color: var(--accent); font-size: 12px; font-weight: 700; }
+  .find-item .meta { color: var(--muted); font-size: 11px; line-height: 1.6; margin-top: 3px; }
+  .find-item .actions { display: flex; gap: 6px; margin-top: 7px; }
+  .find-item .actions button { min-height: 32px; padding: 0 10px; border: 1px solid var(--line); border-radius: 8px; background: transparent; color: var(--danger); font-family: inherit; font-size: 11px; cursor: pointer; }
+  .find-item img.thumb { width: 44px; height: 44px; border-radius: 8px; object-fit: cover; float: left; margin-right: 8px; }
+  .find-empty { color: var(--muted); font-size: 12px; line-height: 1.7; margin: 8px 0 0; }
 </style>
 </head>
 <body>
 <header class="topbar">
   <button class="back" id="aiBack" type="button">← 返回</button>
   <img class="head-icon" src="ai-icon.svg" alt="">
-  <div class="title">离线识物</div>
+  <div class="title">植物识别</div>
   <span class="chip">试用版</span>
 </header>
 <main>
@@ -143,6 +154,22 @@
       <div class="facts-muted" id="factsNote"></div>
     </div>
     <div class="meta" id="resultMeta"></div>
+    <div class="btnrow" style="margin-top:12px">
+      <button class="btn primary" id="btnSaveFind" type="button">保存到发现记录</button>
+      <a class="btn" href="#finds">查看发现记录</a>
+    </div>
+  </section>
+
+  <section class="card" id="finds">
+    <div class="finds-head">
+      <span class="finds-title">植物发现记录</span>
+      <span class="chip" id="findCount">0 条</span>
+    </div>
+    <p class="desc" style="margin-top:0">识别后点「保存到发现记录」，会带着时间和坐标出现在这里。</p>
+    <div class="btnrow" style="margin-top:10px">
+      <button class="btn" id="btnClearFinds" type="button">清空发现</button>
+    </div>
+    <div id="findList"></div>
   </section>
 
   <p class="disclaimer">百科信息整理自公开植物资料，仅供户外科普参考。</p>

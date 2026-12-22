@@ -73,6 +73,7 @@ for label, needle in [
     ("embed.js 标签在 </head> 之后、最终 </body> 之前", surv.rfind("embed.js") > surv.rfind("</head>") and surv.rfind("embed.js") < surv.rfind("</body>")),
     ("FieldKit 入口和导出钩子在 embed.js 里", "data-fk-open" in (WEB / "embed.js").read_text(encoding="utf-8") and "saveFile" in (WEB / "embed.js").read_text(encoding="utf-8")),
     ("FieldKit 页面同样引入 embed 资源", "embed.js" in (WEB / "index.html").read_text(encoding="utf-8")),
+    ("工具箱注入在 embed.js 里，不再依赖独立 extras.html", "FK_EXTRAS_HTML" in (WEB / "embed.js").read_text(encoding="utf-8") and not (WEB / "extras.html").exists()),
 ]:
     ok(label) if needle else fail(label)
 
@@ -114,6 +115,10 @@ else:
             ("lib/armeabi-v7a/libonnxruntime4j_jni.so", "ORT armv7 JNI 库"),
             ("assets/www/ai.html", "识物页 ai.html"),
             ("assets/www/ai.js", "识物页 ai.js"),
+            ("assets/www/extras.js", "工具箱 extras.js"),
+            ("assets/www/extras.css", "工具箱 extras.css"),
+            ("assets/www/lib/qrcode.min.js", "二维码生成库"),
+            ("assets/www/lib/jsQR.min.js", "二维码扫描库"),
         ]:
             if required in names:
                 ok("APK 含 " + label + " (%d bytes)" % z.getinfo(required).file_size)
@@ -125,7 +130,7 @@ else:
                 ok("APK 内 plant model.onnx 与 models/ 源文件一致")
             else:
                 fail("APK 内 plant model.onnx 与 models/ 源文件不一致")
-        for needle in (b"AiPlantRunner", b"aiCapture", b"aiPick"):
+        for needle in (b"AiPlantRunner", b"aiCapture", b"aiPick", b"magnetometer", b"sensorStatus"):
             if needle in dex:
                 ok("dex 含符号 " + needle.decode())
             else:

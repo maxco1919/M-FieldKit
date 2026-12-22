@@ -301,10 +301,14 @@ try {
   // ---- 3. 跳到 FieldKit ----
   await navigate(BASE + '/index.html#tools');
   await waitFor(async () => await evaluate('document.querySelectorAll(".page").length === 5'), 30000, 200);
+  await waitFor(async () => await evaluate('!!document.getElementById("fkExtras") && !!window.__fkExtras'), 30000, 250);
   await sleep(700);
   check('FieldKit 五个页面都在', await evaluate('document.querySelectorAll(".page").length') === 5);
   check('FieldKit 页面「返回首页」按钮已注入', await evaluate('!!document.getElementById("fkBackGuide") && document.getElementById("fkBackGuide").getAttribute("href") === "survival-guide.html" && document.getElementById("fkBackGuide").textContent.indexOf("返回首页") >= 0'));
+  check('返回首页按钮已去掉 ⌂ 图标', await evaluate('document.getElementById("fkBackGuide").textContent.indexOf("⌂") < 0'));
   check('FieldKit 顶栏品牌改为户外导航', await evaluate('document.querySelector(".topbar .brand b").textContent === "户外导航" && document.title.indexOf("户外导航") >= 0'), await evaluate('document.querySelector(".topbar .brand b").textContent + " | " + document.title'));
+  check('FieldKit 工具页已内嵌工具箱，不再单独成页', await evaluate('!!document.getElementById("fkExtras") && !document.getElementById("fkExtrasEntry") && document.getElementById("fkExtras").closest(".page").id === "page-tools" && !!document.querySelector("#fkExtras #notes")'));
+  check('侧边栏不再有独立工具箱入口', await evaluate('!document.getElementById("fkOpenExtras") && !document.querySelector(\'a[href="extras.html"]\')'));
   check('hash #tools 路由生效', await evaluate('document.getElementById("page-tools").classList.contains("active")'), await evaluate('(document.querySelector(".page.active")||{}).id'));
   await shot('02-fieldkit-tools');
 

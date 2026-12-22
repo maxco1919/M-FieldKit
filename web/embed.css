@@ -374,7 +374,7 @@ html { -webkit-text-size-adjust: 100%; }
   .fk-card-table tbody td { font-size: 12.5px; }
 }
 
-/* ---------- 离线识物入口图标 ---------- */
+/* ---------- 植物识别入口图标 ---------- */
 .fk-ai-nav { display: flex; align-items: center; }
 .fk-ai-nav .nav-icon img {
   width: 22px; height: 22px; border-radius: 6px; display: block;

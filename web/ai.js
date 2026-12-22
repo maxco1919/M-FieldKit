@@ -1,4 +1,4 @@
-/* FieldKit 离线识物 · 植物识别前端（已移除矿石模块） */
+/* FieldKit 植物识别前端（已移除矿石模块） */
 (function () {
   'use strict';
   var B = window.AndroidBridge || null;
@@ -12,6 +12,59 @@
   var $ = function (id) { return document.getElementById(id); };
   var btnCamera = $('btnCamera'), btnPick = $('btnPick'), statusEl = $('aiStatus');
   var results = $('results'), warnLine = $('warnLine');
+  var saveBtn = $('btnSaveFind');
+  var FINDS_KEY = 'fieldkit.extras.v1';
+
+  function pad2(n) { return String(n).padStart(2, '0'); }
+  function fmtTime(t) {
+    if (!t) return '—';
+    var d = new Date(t);
+    return d.getFullYear() + '-' + pad2(d.getMonth() + 1) + '-' + pad2(d.getDate()) + ' ' +
+      pad2(d.getHours()) + ':' + pad2(d.getMinutes());
+  }
+  function fmtCoord(lat, lon) {
+    return (lat == null || lon == null) ? '无坐标' : Number(lat).toFixed(5) + ', ' + Number(lon).toFixed(5);
+  }
+  function readFinds() {
+    try {
+      var db = JSON.parse(localStorage.getItem(FINDS_KEY) || '{}') || {};
+      return Array.isArray(db.finds) ? db.finds : [];
+    } catch (e) { return []; }
+  }
+  function writeFinds(finds) {
+    var db = {};
+    try { db = JSON.parse(localStorage.getItem(FINDS_KEY) || '{}') || {}; } catch (e) { db = {}; }
+    db.finds = finds;
+    try { localStorage.setItem(FINDS_KEY, JSON.stringify(db)); } catch (e) {}
+    renderFinds();
+  }
+  function renderFinds() {
+    var list = $('findList'), count = $('findCount');
+    if (!list) return;
+    var finds = readFinds();
+    if (count) count.textContent = finds.length + ' 条';
+    if (!finds.length) {
+      list.innerHTML = '<p class="find-empty">还没有保存的发现。识别植物后点「保存到发现记录」。</p>';
+      return;
+    }
+    list.innerHTML = finds.map(function (f) {
+      return '<div class="find-item">' + (f.preview ? '<img class="thumb" src="' + escapeHtml(f.preview) + '" alt="">' : '') +
+        '<div class="name">' + escapeHtml(f.zh || f.species || '未知') + '<span class="score">' + Math.round((f.score || 0) * 100) + '%</span></div>' +
+        '<div class="meta">' + escapeHtml(f.latin || '') + (f.family ? ' · ' + escapeHtml(f.family) : '') + '</div>' +
+        '<div class="meta">' + fmtTime(f.t) + ' · ' + fmtCoord(f.lat, f.lon) + '</div>' +
+        (f.note ? '<div class="meta">' + escapeHtml(f.note) + '</div>' : '') +
+        '<div class="actions"><button type="button" data-find-del="' + escapeHtml(f.id) + '">删除</button></div></div>';
+    }).join('');
+  }
+  if ($('btnClearFinds')) $('btnClearFinds').addEventListener('click', function () {
+    if (readFinds().length && !window.confirm('清空全部植物发现记录？')) return;
+    writeFinds([]);
+  });
+  if ($('findList')) $('findList').addEventListener('click', function (ev) {
+    var t = ev.target.closest('[data-find-del]');
+    if (!t) return;
+    writeFinds(readFinds().filter(function (x) { return x.id !== t.getAttribute('data-find-del'); }));
+  });
 
   function loadFacts() {
     Promise.all([
@@ -40,6 +93,7 @@
     setBusy(false, '');
     results.style.display = 'none';
     warnLine.hidden = true;
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存到发现记录'; }
     var img = $('previewImg');
     img.style.display = 'none';
     img.src = '';
@@ -149,6 +203,7 @@
       warnLine.textContent = '置信度较低：建议换角度、靠近花/叶、在光线充足处重拍一次。';
     }
     results.style.display = 'block';
+    if (saveBtn) { saveBtn.disabled = false; saveBtn.textContent = '保存到发现记录'; }
     currentRes = res;
     renderFacts(res);
     renderLookalikes(res);
@@ -231,6 +286,40 @@
     }
   };
 
+  function saveCurrentFind() {
+    if (!currentRes || !currentRes.top || !currentRes.top.length) { fail(null, '还没有识别结果'); return; }
+    var first = currentRes.top[0];
+    var storeKey = FINDS_KEY;
+    var db = {};
+    try { db = JSON.parse(localStorage.getItem(storeKey) || '{}') || {}; } catch (e) { db = {}; }
+    if (!Array.isArray(db.finds)) db.finds = [];
+    function push(pos) {
+      db.finds.unshift({
+        id: 'find-' + Date.now().toString(36),
+        zh: first.species || first.zh || '未知',
+        latin: first.latin || '',
+        family: first.family || '',
+        genus: first.genus || '',
+        score: first.score || 0,
+        preview: currentRes.preview || '',
+        lat: pos ? pos.lat : null,
+        lon: pos ? pos.lon : null,
+        t: Date.now(),
+        note: ''
+      });
+      if (db.finds.length > 30) db.finds = db.finds.slice(0, 30);
+      try { localStorage.setItem(storeKey, JSON.stringify(db)); } catch (e) {}
+      renderFinds();
+      if (saveBtn) { saveBtn.disabled = true; saveBtn.textContent = '已保存到发现记录'; }
+      if (B && typeof B.toast === 'function') B.toast('已保存到发现记录');
+    }
+    if (!navigator.geolocation) { push(null); return; }
+    navigator.geolocation.getCurrentPosition(function (p) {
+      push({ lat: p.coords.latitude, lon: p.coords.longitude });
+    }, function () { push(null); }, { enableHighAccuracy: true, timeout: 6000, maximumAge: 30000 });
+  }
+  if (saveBtn) saveBtn.addEventListener('click', saveCurrentFind);
+
   var factsWait = setInterval(function () {
     if (window.__fkAIFactsReady) {
       clearInterval(factsWait);
@@ -253,5 +342,6 @@
   btnCamera.addEventListener('click', function () { request('camera'); });
   btnPick.addEventListener('click', function () { request('pick'); });
 
+  renderFinds();
   showStatus();
 })();

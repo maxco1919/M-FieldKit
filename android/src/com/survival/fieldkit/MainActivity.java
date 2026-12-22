@@ -15,6 +15,10 @@ import android.graphics.BitmapFactory;
 import android.graphics.Matrix;
 import android.hardware.camera2.CameraCharacteristics;
 import android.hardware.camera2.CameraManager;
+import android.hardware.Sensor;
+import android.hardware.SensorEvent;
+import android.hardware.SensorEventListener;
+import android.hardware.SensorManager;
 import android.media.ExifInterface;
 import android.net.Uri;
 import android.os.Build;
@@ -98,6 +102,11 @@ public class MainActivity extends Activity {
     private String pendingAiMode;
     private String pendingAiRequestId;
     private Uri pendingCameraUri;
+
+    private SensorManager sensorMgr;
+    private SensorEventListener magListener;
+    private final float[] magValues = new float[3];
+    private volatile boolean magValid = false;
 
     @SuppressLint({"SetJavaScriptEnabled", "AddJavascriptInterface"})
     @Override
@@ -270,7 +279,35 @@ public class MainActivity extends Activity {
         requestLocationPermission();
         requestNotificationPermission();
         aiExecutor = Executors.newSingleThreadExecutor();
+        initSensors();
         web.loadUrl(START_URL);
+    }
+
+    private void initSensors() {
+        try {
+            sensorMgr = (SensorManager) getSystemService(Context.SENSOR_SERVICE);
+            if (sensorMgr == null) return;
+            Sensor mag = sensorMgr.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD);
+            if (mag == null) return;
+            magListener = new SensorEventListener() {
+                @Override
+                public void onSensorChanged(SensorEvent event) {
+                    synchronized (magValues) {
+                        magValues[0] = event.values[0];
+                        magValues[1] = event.values[1];
+                        magValues[2] = event.values[2];
+                        magValid = true;
+                    }
+                }
+
+                @Override
+                public void onAccuracyChanged(Sensor sensor, int accuracy) {
+                }
+            };
+            sensorMgr.registerListener(magListener, mag, SensorManager.SENSOR_DELAY_UI);
+        } catch (Exception e) {
+            Log.w(TAG, "初始化磁力计失败", e);
+        }
     }
 
     /** 把 assets/www 下的文件映射成虚拟域名下的资源 */
@@ -904,6 +941,12 @@ public class MainActivity extends Activity {
             web.destroy();
             web = null;
         }
+        try {
+            if (sensorMgr != null && magListener != null) {
+                sensorMgr.unregisterListener(magListener);
+            }
+        } catch (Exception ignored) {
+        }
         super.onDestroy();
     }
 
@@ -1112,6 +1155,51 @@ public class MainActivity extends Activity {
         @JavascriptInterface
         public void aiPick(final String mode, final String requestId) {
             runOnUiThread(() -> beginAiPick(mode, requestId));
+        }
+
+        /* ---- 传感器：磁力计 / 传感器状态 ---- */
+
+        @JavascriptInterface
+        public String magnetometer() {
+            try {
+                JSONObject o = new JSONObject();
+                o.put("has", magListener != null);
+                if (magValid) {
+                    float x, y, z;
+                    synchronized (magValues) {
+                        x = magValues[0];
+                        y = magValues[1];
+                        z = magValues[2];
+                    }
+                    o.put("x", x);
+                    o.put("y", y);
+                    o.put("z", z);
+                    o.put("magnitude", Math.sqrt(x * x + y * y + z * z));
+                }
+                return o.toString();
+            } catch (Exception e) {
+                return "{\"has\":false}";
+            }
+        }
+
+        @JavascriptInterface
+        public String sensorStatus() {
+            try {
+                JSONObject o = new JSONObject();
+                if (sensorMgr != null) {
+                    o.put("accelerometer", sensorMgr.getDefaultSensor(Sensor.TYPE_ACCELEROMETER) != null);
+                    o.put("magnetometer", sensorMgr.getDefaultSensor(Sensor.TYPE_MAGNETIC_FIELD) != null);
+                    o.put("gyroscope", sensorMgr.getDefaultSensor(Sensor.TYPE_GYROSCOPE) != null);
+                    o.put("pressure", sensorMgr.getDefaultSensor(Sensor.TYPE_PRESSURE) != null);
+                    o.put("light", sensorMgr.getDefaultSensor(Sensor.TYPE_LIGHT) != null);
+                    o.put("proximity", sensorMgr.getDefaultSensor(Sensor.TYPE_PROXIMITY) != null);
+                    o.put("step", sensorMgr.getDefaultSensor(Sensor.TYPE_STEP_COUNTER) != null);
+                    o.put("rotation", sensorMgr.getDefaultSensor(Sensor.TYPE_ROTATION_VECTOR) != null);
+                }
+                return o.toString();
+            } catch (Exception e) {
+                return "{}";
+            }
         }
     }
 }

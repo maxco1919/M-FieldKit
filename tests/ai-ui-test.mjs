@@ -1,4 +1,4 @@
-/* 离线识物（植物试用）前端测试：ai.html + native bridge 模拟 + 入口注入。
+/* 植物识别前端测试：ai.html + native bridge 模拟 + 入口注入。
  * 前置：python -m http.server 8321 --bind 127.0.0.1 --directory web
  * 运行：node tests/ai-ui-test.mjs
  */
@@ -103,6 +103,7 @@ try {
 
   await nav(BASE + '/ai.html');
   await waitFor(async () => await evaluate('document.readyState === "complete" && !!window.__fkAI && window.__fkAIFactsReady === true && !document.getElementById("btnCamera").disabled'), 15000, 200);
+  check('页面标题和顶栏已改为植物识别', await evaluate('document.title.indexOf("植物识别") >= 0 && document.querySelector(".topbar .title").textContent === "植物识别"'), await evaluate('document.title + " | " + document.querySelector(".topbar .title").textContent'));
   check('识物页加载并显示模型状态', (await evaluate('document.getElementById("aiStatus").textContent')).indexOf('4066') >= 0, await evaluate('document.getElementById("aiStatus").textContent'));
   check('矿石模式已移除（只保留植物）', await evaluate('!document.getElementById("modeMineral")'));
   check('无横向溢出', await evaluate('document.documentElement.scrollWidth <= window.innerWidth + 1'));
@@ -132,6 +133,18 @@ try {
   check('识别结果附带用途与可食性分析（有毒植物）',
     await evaluate('document.getElementById("toxBadge").textContent.indexOf("有毒") >= 0 && document.getElementById("factsEdible").textContent.indexOf("不可食用") >= 0 && document.getElementById("factsUses").textContent.indexOf("蓖麻油") >= 0 && document.getElementById("factsWarning").textContent.indexOf("蓖麻毒素") >= 0'),
     await evaluate('document.getElementById("toxBadge").textContent + " | " + document.getElementById("factsEdible").textContent'));
+  await evaluate('navigator.geolocation.getCurrentPosition=function(cb){cb({coords:{latitude:39.9,longitude:116.4}})}; document.getElementById("btnSaveFind").click()');
+  await sleep(300);
+  check('植物识别结果可保存到发现记录',
+    await evaluate('(JSON.parse(localStorage.getItem("fieldkit.extras.v1")||"{}").finds||[]).length === 1 && (JSON.parse(localStorage.getItem("fieldkit.extras.v1")||"{}").finds[0]||{}).zh === "蓖麻"'));
+  await sleep(200);
+  check('发现记录显示在植物识别页下方',
+    await evaluate('document.querySelectorAll("#finds #findList .find-item").length === 1 && document.getElementById("findList").textContent.indexOf("蓖麻") >= 0 && document.getElementById("finds").previousElementSibling === document.getElementById("results")'),
+    await evaluate('document.querySelectorAll("#findList .find-item").length + " / " + (document.getElementById("finds").previousElementSibling || {}).id'));
+  check('查看发现记录链接指向页内下方', await evaluate('document.querySelector(\'a[href="#finds"]\') && document.querySelector(\'a[href="#finds"]\').textContent.indexOf("查看发现记录") >= 0'));
+  await evaluate('document.querySelector("#findList [data-find-del]").click()');
+  await sleep(200);
+  check('发现记录可删除', await evaluate('document.querySelectorAll("#findList .find-item").length === 0'));
   check('结果显示预览图与推理耗时', await evaluate('document.getElementById("previewImg").style.display === "block" && document.getElementById("resultMeta").textContent.indexOf("321") >= 0'));
   check('结果出来后按钮恢复可用', await evaluate('document.getElementById("btnCamera").disabled === false && document.getElementById("btnPick").disabled === false'));
   await shot('ai-result');
@@ -157,16 +170,16 @@ try {
   // FieldKit 工具页入口
   await nav(BASE + '/index.html#tools');
   await waitFor(async () => await evaluate('document.querySelectorAll(".page").length === 5 && !!document.getElementById("fkAiEntry")'), 15000, 200);
-  check('FieldKit 工具页出现离线识物入口', await evaluate('document.querySelector("#fkAiEntry a").getAttribute("href") === "ai.html" && !!document.querySelector("#fkAiEntry .fk-ai-icon")'));
+  check('FieldKit 工具页出现植物识别入口', await evaluate('document.querySelector("#fkAiEntry a").getAttribute("href") === "ai.html" && !!document.querySelector("#fkAiEntry .fk-ai-icon")'));
 
   // 手册侧边栏入口 -> 点击进入 ai.html
   await nav(BASE + '/survival-guide.html');
   await waitFor(async () => await evaluate('document.getElementById("fkAiNav") && document.getElementById("fkHomeAiTile") && window.__fkBack'), 30000, 250);
-  check('离线识物图标位于侧边栏「总览」后面', await evaluate('document.querySelector(\'.nav-item[data-section="home"]\').nextElementSibling.id === "fkAiNav" && document.querySelector("#fkAiNav .nav-icon img").getAttribute("src") === "ai-icon.svg"'));
-  check('总览页统计卡后面有离线识物大图标入口', await evaluate('document.querySelector(".stats-grid").nextElementSibling.id === "fkHomeAiTile" && document.getElementById("fkHomeAiTile").getAttribute("href") === "ai.html"'));
+  check('植物识别图标位于侧边栏「总览」后面', await evaluate('document.querySelector(\'.nav-item[data-section="home"]\').nextElementSibling.id === "fkAiNav" && document.querySelector("#fkAiNav .nav-icon img").getAttribute("src") === "ai-icon.svg"'));
+  check('总览页统计卡后面有植物识别大图标入口', await evaluate('document.querySelector(".stats-grid").nextElementSibling.id === "fkHomeAiTile" && document.getElementById("fkHomeAiTile").getAttribute("href") === "ai.html"'));
   await evaluate('document.getElementById("fkAiNav").click()');
   await waitFor(async () => await evaluate('location.pathname.endsWith("/ai.html") && !!window.__fkAI'), 15000, 200);
-  check('从手册侧边栏可进入离线识物页', await evaluate('location.pathname.endsWith("/ai.html")'));
+  check('从手册侧边栏可进入植物识别页', await evaluate('location.pathname.endsWith("/ai.html")'));
 
   check('全程无 JS 异常', errors.length === 0, errors.slice(0, 3).join(' | '));
   const failed = results.filter(r => !r.ok);
